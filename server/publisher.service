@@ -1,0 +1,22 @@
+[Unit]
+Description=GitHub conversation publisher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=codefiring-publisher
+Group=codefiring-publisher
+WorkingDirectory=/opt/codefiring-publisher
+EnvironmentFile=/opt/codefiring-publisher/server/.env
+ExecStart=/usr/bin/node /opt/codefiring-publisher/server/index.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

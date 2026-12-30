@@ -1,0 +1,4 @@
+publish.example.com {
+    reverse_proxy 127.0.0.1:8787
+    # Do not log OAuth callback URLs: they contain a short-lived authorization code.
+}

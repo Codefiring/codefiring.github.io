@@ -1,0 +1,166 @@
+import { PublisherClient } from './publisher-client.js';
+import { marked } from './assets/marked.js';
+import { validateContent, importChatGPT, mergeConversation } from './content.js';
+const $ = s => document.querySelector(s);
+const main = $('#main');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const url = s => { try { const u = new URL(s); return ['https:', 'http:'].includes(u.protocol) ? esc(u.href) : ''; } catch { return ''; } };
+const external = (href, label) => url(href) ? `<a href="${url(href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>` : '';
+const tags = list => `<div class="tags">${(list || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>`;
+let data, exportData, draft = null, activeTag = '全部', search = '', draftDirty = false;
+let timer;
+let draftBase = null;
+const publisher = new PublisherClient();
+publisher.onChange = () => renderPublishControls();
+function toast(text) { $('#toast').textContent = text; $('#toast').classList.add('show'); clearTimeout(timer); timer = setTimeout(() => $('#toast').classList.remove('show'), 4500); }
+function renderMarkdown(text) {
+  // Remote images are deliberately links: previewing imports must not send data to third parties.
+  const safe = DOMPurify.sanitize(marked.parse(text, {gfm:true}), {USE_PROFILES:{html:true}, FORBID_TAGS:['style','input','form','button','iframe','video','audio','source'], FORBID_ATTR:['style','id','name','srcset']});
+  const template = document.createElement('template'); template.innerHTML = safe;
+  template.content.querySelectorAll('img').forEach(img => {
+    const a = document.createElement('a'); const src = img.getAttribute('src');
+    if (url(src)) { a.href = src; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    a.textContent = `[图片：${img.alt || '查看原图'}]`; img.replaceWith(a);
+  });
+  template.content.querySelectorAll('a').forEach(a => { const href = a.getAttribute('href'); if (!url(href)) a.removeAttribute('href'); else {a.target = '_blank'; a.rel = 'noopener noreferrer';} });
+  return template.innerHTML;
+}
+const art = () => `<div class="art" aria-hidden="true"><span class="art-corner">↗</span><span class="art-type">c.</span><span class="art-caption">CODEFIRING / PERSONAL SPACE</span></div>`;
+const empty = (title, desc, link = '#studio', label = '整理第一篇对话 ↗') => `<div class="empty"><div><h3>${esc(title)}</h3><p>${esc(desc)}</p></div><a href="${link}">${esc(label)}</a></div>`;
+function projectCards(projects) { return `<div class="grid">${projects.map((p,i) => `<article class="project"><span class="project-number">${String(i+1).padStart(2,'0')}</span>${tags(p.tags)}<h3>${esc(p.name)}</h3><p>${esc(p.description)}</p><div class="project-links">${external(p.url,'项目仓库')}${external(p.demo,'在线体验')}</div></article>`).join('')}</div>`; }
+function conversationRows(list) { return `<div class="conversation-list">${list.map(c => `<a class="conversation-row" href="#conversation/${encodeURIComponent(c.id)}"><time datetime="${esc(c.date)}">${esc(c.date)}</time><div><h3>${esc(c.title)}</h3><p>${esc(c.summary)}</p>${tags(c.tags)}</div><span class="arrow" aria-hidden="true">↗</span></a>`).join('')}</div>`; }
+function heading(title, desc, eyebrow='') {return `<div class="page-head">${eyebrow ? `<p class="eyebrow blue">${esc(eyebrow)}</p>` : ''}<h1>${esc(title)}</h1><p>${esc(desc)}</p></div>`;}
+function home() {
+  const cv = data.profile.cv || {};
+  const section = (title, body) => `<section class="cv-section"><h2>${esc(title)}</h2><div class="cv-section-body">${body}</div></section>`;
+  const entries = list => list.map(entry => `<article class="cv-entry"><div class="cv-entry-heading"><h3>${esc(entry.title)}</h3>${entry.period ? `<span class="cv-period">${esc(entry.period)}</span>` : ''}</div>${entry.context ? `<p class="cv-context">${esc(entry.context)}</p>` : ''}${entry.description ? `<p>${esc(entry.description)}</p>` : ''}${entry.highlights?.length ? `<ul class="cv-highlights">${entry.highlights.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}${entry.url ? `<div class="cv-source">${external(entry.url, 'View repository')}</div>` : ''}</article>`).join('');
+  document.title = `${cv.name || 'Codefiring'} — Curriculum Vitae`;
+  main.innerHTML = `
+    <article class="cv" lang="en" aria-label="Curriculum vitae">
+      <header class="cv-header">
+        <div><p class="cv-label">Curriculum Vitae</p><h1>${esc(cv.name || 'Codefiring')}</h1><p class="cv-headline">${esc(cv.headline || 'Security Research & Software Development')}</p></div>
+        <button class="cv-print" id="print-cv" type="button">Print / Save PDF</button>
+      </header>
+      ${cv.summary ? section('Profile', `<p class="cv-summary">${esc(cv.summary)}</p>`) : ''}
+      ${cv.experience?.length ? section('Experience', entries(cv.experience)) : ''}
+      ${cv.education?.length ? section('Education', entries(cv.education)) : ''}
+      ${cv.visiting?.length ? section('Visiting Study', entries(cv.visiting)) : ''}
+      ${cv.work?.length ? section('Selected Research & Projects', entries(cv.work)) : ''}
+      ${cv.skills?.length ? section('Technical Skills', `<dl class="cv-skills">${cv.skills.map(skill => `<div><dt>${esc(skill.title)}</dt><dd>${esc(skill.description)}</dd></div>`).join('')}</dl>`) : ''}
+      ${cv.awards?.length ? section('Selected Honors', entries(cv.awards)) : ''}
+      ${cv.certifications?.length ? section('Certifications', entries(cv.certifications)) : ''}
+      ${cv.languages?.length ? section('Language Qualifications', entries(cv.languages)) : ''}
+      ${cv.email || url(data.profile.github) ? section('Contact', `${cv.email ? `<div class="cv-contact"><span>Email</span><a href="mailto:${esc(encodeURIComponent(cv.email))}">${esc(cv.email)}</a></div>` : ''}${url(data.profile.github) ? `<div class="cv-contact"><span>GitHub</span>${external(data.profile.github, new URL(data.profile.github).hostname + new URL(data.profile.github).pathname)}</div>` : ''}`) : ''}
+    </article>`;
+  $('#print-cv').onclick = () => window.print();
+}
+function setPageLanguage(isCV) {
+  document.documentElement.lang = isCV ? 'en' : 'zh-CN';
+  document.body.classList.toggle('cv-page', isCV);
+  document.querySelectorAll('[data-name]').forEach(node => node.textContent = isCV ? (data.profile.cv?.name || 'Codefiring') : data.profile.name);
+  const labels = isCV ? ['CV', 'Projects', 'Conversations', 'About'] : ['首页', '项目', '对话', '关于'];
+  document.querySelectorAll('[data-nav]').forEach((link, index) => link.textContent = labels[index]);
+  $('.site-header nav').setAttribute('aria-label', isCV ? 'Main navigation' : '主导航');
+  $('.site-header .brand').setAttribute('aria-label', isCV ? 'CV home' : '首页');
+  $('.header-action').innerHTML = isCV ? 'Edit conversations' : '整理对话 <span aria-hidden="true">↗</span>';
+  $('.skip').textContent = isCV ? 'Skip to content' : '跳转到正文';
+  $('footer p').textContent = isCV ? 'Security Research & Software Development' : '保持好奇，把想法变成作品。';
+}
+function sortedConversations(){ return [...data.conversations].sort((a,b)=>b.date.localeCompare(a.date)); }
+function conversations() {
+ main.innerHTML = `${heading('与 AI 的对话','问题值得认真问，答案值得好好留存。这里收录我整理并分享的 ChatGPT 对话。','对话档案')}<div class="toolbar"><input class="search" type="search" id="search" aria-label="搜索对话" placeholder="搜索标题、内容或标签…" value="${esc(search)}"><a class="button secondary" href="#studio">整理对话 ↗</a></div><div class="filters" aria-label="按标签筛选">${['全部',...new Set(data.conversations.flatMap(c=>c.tags))].map(t=>`<button class="chip ${activeTag===t?'active':''}" data-tag="${esc(t)}" aria-pressed="${activeTag===t}">${esc(t)}</button>`).join('')}</div><p class="count" id="result-count" role="status"></p><div id="results"></div>`;
+ function results() { const list=sortedConversations().filter(c=>(activeTag==='全部'||c.tags.includes(activeTag))&&`${c.title} ${c.summary} ${c.markdown} ${c.tags.join(' ')}`.toLowerCase().includes(search.toLowerCase())); $('#result-count').textContent=`${list.length} 篇对话`; $('#results').innerHTML=list.length?conversationRows(list):empty(data.conversations.length?'没有找到匹配的对话':'还没有公开的对话',data.conversations.length?'试试其他关键词或标签。':'导入后可以先预览，选择想分享的内容再发布。'); }
+ $('#search').addEventListener('input',e=>{ search=e.target.value; results(); });
+ document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{activeTag=b.dataset.tag;conversations();}); results();
+}
+async function copyText(text) {
+ try { await navigator.clipboard.writeText(text); toast('已复制'); return; } catch {}
+ const input=document.createElement('textarea'); input.value=text; input.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0'; document.body.append(input); input.select(); const ok=document.execCommand('copy'); input.remove(); if(ok) toast('已复制纯文本'); else toast('浏览器限制了剪贴板，请选择正文手动复制或下载 Markdown。');
+}
+async function copyRich(title, markdown) {
+ const html=`<h1>${esc(title)}</h1>${renderMarkdown(markdown)}`;
+ const node=document.createElement('div'); node.innerHTML=html;
+ try { await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([node.textContent],{type:'text/plain'})})]); toast('已带格式复制，可粘贴到 Confluence 编辑器'); }
+ catch { toast('浏览器不允许带格式复制，请使用“选择正文”后手动复制。'); }
+}
+function download(name,text,type='text/markdown;charset=utf-8') { const link=document.createElement('a'); const object=URL.createObjectURL(new Blob([text],{type}));link.href=object;link.download=name.replace(/[\\/:*?"<>|]/g,'-');link.click();setTimeout(()=>URL.revokeObjectURL(object),1000); }
+function addCodeCopy(root) { root.querySelectorAll('pre').forEach(pre=>{ const text=pre.textContent; const button=document.createElement('button');button.className='code-copy';button.textContent='复制代码';button.onclick=()=>copyText(text);pre.prepend(button); }); }
+function selectBody(root) { const range=document.createRange();range.selectNodeContents(root);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);toast('正文已选中，请按 Ctrl+C 或 ⌘C 复制'); }
+function reader(id) {
+ const c=data.conversations.find(x=>x.id===id);
+ if(!c) { main.innerHTML=heading('没有找到这篇对话','它可能尚未发布，或链接已变更。')+'<a class="button" href="#conversations">返回对话列表</a>';return; }
+ document.title=`${c.title} — ${data.profile.name}`;
+ main.innerHTML=`<div class="reader"><a class="back" href="#conversations">← 返回对话列表</a>${heading(c.title,c.summary,c.date)}${tags(c.tags)}<div class="reader-tools"><button class="button" id="copy-rich">复制到 Confluence</button><button class="button secondary" id="copy-md">复制 Markdown</button><button class="button secondary" id="download-md">下载 Markdown</button><button class="button secondary" id="select-body">选择正文</button><button class="button secondary" id="copy-link">复制链接</button></div><p class="help">“复制到 Confluence”提供带格式的内容；粘贴效果取决于编辑器版本。也可选择正文手动复制。</p><article id="article" class="prose"><h1>${esc(c.title)}</h1>${renderMarkdown(c.markdown)}</article></div>`;
+ $('#copy-rich').onclick=()=>copyRich(c.title,c.markdown);$('#copy-md').onclick=()=>copyText(`# ${c.title}\n\n${c.markdown}`);$('#download-md').onclick=()=>download(`${c.title}.md`,`# ${c.title}\n\n${c.markdown}`);$('#select-body').onclick=()=>selectBody($('#article'));$('#copy-link').onclick=()=>copyText(location.href);addCodeCopy($('#article'));
+}
+function renderPublishControls() {
+  const controls = $('#publish-controls');
+  if (!controls) return;
+  const pending = publisher.pending;
+  controls.innerHTML = `<div class="publisher-auth"><div><strong>${publisher.authenticated ? `已登录 ${esc(publisher.loginName)}` : '登录后，一键发布对话'}</strong><p class="help">${publisher.configured ? '上传或粘贴 → 检查预览 → 发布。内容将自动提交到 GitHub。' : '自动发布服务尚未接通。你仍可以编辑、预览和下载内容。'}</p></div><button type="button" class="button secondary" id="publisher-login" ${!publisher.configured || publisher.busy ? 'disabled' : ''}>${publisher.busy ? '处理中…' : publisher.authenticated ? '退出登录' : '使用 GitHub 登录'}</button></div>${publisher.error ? `<p class="error" role="alert">${esc(publisher.error)}</p>` : ''}${pending ? `<div class="publish-result" role="status"><strong>${pending.live ? '网站已更新' : '已保存到 GitHub，等待网站更新'}</strong><p class="help">${pending.live ? '现在可以打开公开对话链接。' : '发布通常需要等待 GitHub Pages 部署。可以稍后检查上线状态。'}</p><div class="actions">${pending.commitUrl ? external(pending.commitUrl, '查看提交') : ''}${pending.live ? `<a href="#conversation/${encodeURIComponent(pending.conversation.id)}">打开对话</a>` : '<button type="button" class="button secondary" id="check-published">检查上线状态</button>'}</div></div>` : ''}`;
+  $('#publisher-login').onclick = async () => {
+    if (publisher.authenticated) publisher.logout();
+    else { await publisher.login(); if ($('#existing')) renderExistingConversations(); }
+  };
+  const submit = $('#publish-submit');
+  if (submit) { submit.disabled = !publisher.authenticated || publisher.busy; submit.textContent = publisher.busy ? '正在处理…' : '发布到网站'; }
+  if ($('#check-published')) $('#check-published').onclick = async () => {
+    const button = $('#check-published'); button.disabled = true;
+    try { const latest = await publisher.checkPublished(); if (latest) { data = validateContent(latest); toast('网站已更新'); } else toast('提交已保存，网站仍在更新；请稍后再检查。'); }
+    catch (error) { toast(error.message); }
+    finally { if (button.isConnected) button.disabled = false; }
+  };
+}
+function renderExistingConversations() {
+  const source = publisher.content || data;
+  $('#existing').innerHTML = `<option value="">新建对话</option>${source.conversations.map(c => `<option value="${esc(c.id)}" ${c.id === draft?.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}`;
+}
+function studio() {
+ if(!draft) draft={id:crypto.randomUUID(),title:'',summary:'',date:new Date().toISOString().slice(0,10),tags:[],markdown:''};
+ main.innerHTML=`${heading('把对话，整理成知识。','粘贴 Markdown、纯文本，或导入 ChatGPT 导出文件。编辑、预览，再选择你想分享的部分。','对话整理')}<div class="studio-note">导入后先在本地预览，点击“发布到网站”才上传。发布的对话可公开访问。未发布的草稿仅保留在当前标签页，刷新前请下载保存。</div><div id="publish-controls"></div><div class="studio-grid"><section class="panel"><h2>01 / 编辑对话</h2><label class="field">导入文件<input type="file" id="import" accept=".md,.markdown,.txt,.json"></label><p class="help">支持 .md / .txt 和 conversations.json（最大 50 MB）。JSON 导入当前分支的可见文本，不包含附件。</p><div id="import-choice"></div><p id="import-error" class="error" role="alert"></p><form id="editor"><label class="field">标题<input id="title" maxlength="160" required value="${esc(draft.title)}" placeholder="为这次对话起一个名字"></label><label class="field">一句话摘要<input id="summary" maxlength="300" value="${esc(draft.summary)}" placeholder="这次对话解决了什么问题？"></label><label class="field">日期<input id="date" type="date" required value="${esc(draft.date)}"></label><label class="field">标签<input id="tags" value="${esc(draft.tags.join(', '))}" placeholder="安全研究, 开发实践"></label><label class="field">正文 · Markdown<textarea id="markdown" required placeholder="在这里粘贴对话内容…">${esc(draft.markdown)}</textarea></label><div class="actions"><button class="button" type="submit" id="publish-submit">发布到网站</button><button class="button secondary" type="button" id="save-draft">下载 Markdown</button></div></form><div class="studio-bottom"><details><summary>备用：手动发布与备份</summary><p class="help">服务尚未接通或暂时不可用时，可以下载完整内容文件，上传到 GitHub 仓库的 data 目录。</p><button class="button secondary" type="button" id="export-content">下载内容文件</button><p class="help">自动发布时不需要此步骤。</p><a class="text-link" href="https://github.com/Codefiring/codefiring.github.io/upload/master/data" target="_blank" rel="noopener noreferrer">打开 GitHub 上传页面 ↗</a></details><label class="field">继续编辑已有对话<select id="existing"><option value="">新建对话</option>${data.conversations.map(c=>`<option value="${esc(c.id)}" ${c.id===draft.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label><button class="button secondary" id="new-draft">新建空白对话</button></div></section><section class="panel"><div class="section-heading"><h2>02 / 阅读预览</h2><span class="count">实时更新</span></div><div class="actions"><button class="button secondary" id="preview-copy">复制到 Confluence</button><button class="button secondary" id="preview-select">选择正文</button></div><p class="help">也可以直接从这里复制，无需先公开发布。</p><article class="prose preview" id="preview"></article></section></div>`;
+ function sync() {draft={...draft,title:$('#title').value,summary:$('#summary').value,date:$('#date').value,tags:$('#tags').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean),markdown:$('#markdown').value};draftDirty=true;preview();}
+ function preview() {$('#preview').innerHTML=draft.title||draft.markdown?`<h1>${esc(draft.title)}</h1>${renderMarkdown(draft.markdown)}`:'';}
+ $('#editor').addEventListener('input',sync);preview();
+ $('#preview-copy').onclick=()=>draft.markdown?copyRich(draft.title,draft.markdown):toast('请先输入正文');$('#preview-select').onclick=()=>selectBody($('#preview'));
+ $('#save-draft').onclick=()=>{if(!draft.markdown.trim())return toast('请先输入正文');download(`${draft.title||'对话'}.md`,`# ${draft.title}\n\n${draft.markdown}`);draftDirty=false;};
+ $('#export-content').onclick = () => {
+   sync(); if (!draft.title.trim() || !draft.markdown.trim()) return toast('请填写标题和正文');
+   try { const next = mergeConversation(exportData || publisher.content || data, {...draft, title:draft.title.trim()}); download('content.json', JSON.stringify(next,null,2)+'\n', 'application/json'); exportData = next; draftDirty = false; toast('内容文件已下载'); }
+   catch(error) { toast(error.message); }
+ };
+ $('#editor').onsubmit = async e => {
+   e.preventDefault(); sync(); if (!draft.title.trim() || !draft.markdown.trim()) return toast('请填写标题和正文');
+   const submitted = structuredClone({...draft, title:draft.title.trim()});
+   try {
+     const result = await publisher.publish(submitted, draftBase);
+     if (draft?.id === submitted.id) { draftBase = structuredClone(result.conversation); if (JSON.stringify({...draft,title:draft.title.trim()}) === JSON.stringify(submitted)) draftDirty = false; }
+     toast('已保存到 GitHub，等待网站更新');
+     if ($('#existing')) renderExistingConversations();
+   } catch(error) { toast(error.message); }
+ };
+ renderExistingConversations(); renderPublishControls();
+ const canReplace=()=>!draftDirty||window.confirm('替换当前草稿？未下载的修改将丢失。');
+ $('#new-draft').onclick=()=>{if(canReplace()){draft=null;draftBase=null;draftDirty=false;studio();}};
+ $('#existing').onchange=e=>{if(!canReplace()) {e.target.value=(publisher.content || data).conversations.some(c=>c.id===draft.id)?draft.id:'';return;}const c=(publisher.content || data).conversations.find(c=>c.id===e.target.value);draft=c?structuredClone(c):null;draftBase=c?structuredClone(c):null;draftDirty=false;studio();};
+ $('#import').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;if(!canReplace()){e.target.value='';return;}$('#import-error').textContent='';$('#import-choice').innerHTML='';
+ try {if(file.size>50*1024*1024)throw new Error('文件超过 50 MB，请先拆分文件。');const text=await file.text();if(file.name.toLowerCase().endsWith('.json')) {
+ const imported=importChatGPT(JSON.parse(text));$('#import-choice').innerHTML=`<label class="field">选择要整理的对话<select id="import-select"><option value="">请选择（共 ${imported.length} 篇）</option>${imported.map((c,i)=>`<option value="${i}">${esc(c.title)}</option>`).join('')}</select></label>`;
+ $('#import-select').onchange=e=>{if(e.target.value==='')return;draftBase=null;draft={id:crypto.randomUUID(),summary:'',tags:[],...imported[Number(e.target.value)]};draftDirty=true;studio();};
+ }else if(/\.(md|markdown|txt)$/i.test(file.name)){draftBase=null;draft={id:crypto.randomUUID(),title:file.name.replace(/\.[^.]+$/,''),summary:'',date:new Date().toISOString().slice(0,10),tags:[],markdown:text};draftDirty=true;studio();}else throw new Error('请使用 Markdown、TXT 或 ChatGPT JSON 文件。');
+ }catch(error){$('#import-error').textContent=error instanceof SyntaxError?'JSON 格式有误，请重新选择 ChatGPT 导出文件。':error.message;}finally{const input=$('#import');if(input)input.value='';}
+ };
+}
+function route() {
+ const hash=location.hash.slice(1)||'home';const [page,...rest]=hash.split('/');
+ setPageLanguage(page === 'home');
+ document.title=`${data.profile.name} — 安全研究与开发实践`;
+ document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===(page==='conversation'?'conversations':page);a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ if(page==='home')home();else if(page==='projects'){main.innerHTML=heading('项目与实践','从问题出发，用代码验证想法。这里展示我的安全相关研究与开发项目。','项目目录')+(data.projects.length?projectCards(data.projects):empty('项目正在整理中','稍后回来看看。','#about','了解我 ↗'));}
+ else if(page==='conversations')conversations();else if(page==='conversation'){try{reader(decodeURIComponent(rest.join('/')));}catch{main.innerHTML=heading('链接格式有误','请返回对话列表重新打开。');}}
+ else if(page==='about')main.innerHTML=`${heading('你好，我是'+data.profile.name+'。','安全研究与开发实践','关于我')}<div class="about-layout"><div><p class="about-copy">${esc(data.profile.about)}</p><p class="about-copy">这个空间用来展示项目，也保存与 ChatGPT 的讨论。从一个问题开始，把思考整理成下一次工作中能用到的知识。</p><div class="project-links">${external(data.profile.github,'在 GitHub 找到我')}</div></div>${art()}</div>`;
+ else if(page==='studio')studio();else main.innerHTML=heading('这个页面不存在','从首页开始，继续探索。')+'<a class="button" href="#home">返回首页</a>';
+ window.scrollTo(0,0);
+}
+window.addEventListener('beforeunload',e=>{if(draftDirty){e.preventDefault();e.returnValue='';}});
+try {const response=await fetch('./data/content.json');if(!response.ok)throw new Error('HTTP '+response.status);data=validateContent(await response.json());document.querySelectorAll('[data-name]').forEach(n=>n.textContent=data.profile.name);if(url(data.profile.github))$('#footer-github').href=data.profile.github;route();window.addEventListener('hashchange',route);} catch(error){main.innerHTML=`${heading('内容暂时无法加载','请刷新重试；如果持续出现，请检查 data/content.json。')}<p class="error">${esc(error.message)}</p>`;}

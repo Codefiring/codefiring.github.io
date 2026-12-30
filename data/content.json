@@ -1,0 +1,197 @@
+{
+  "profile": {
+    "name": "焚书指南",
+    "intro": "专注安全研究与开发实践，关注物联网协议与系统行为。用代码验证想法，用文字沉淀思考。",
+    "about": "我是一名从事安全相关工作的开发者，使用 Codefiring 记录自己的探索。我的公开项目涉及物联网协议安全分析，以及驱动 ioctl 状态转换图的评估。我关注系统如何运行，也关心如何让分析过程可验证、可复用。",
+    "github": "https://github.com/Codefiring",
+    "cv": {
+      "name": "Codefiring",
+      "headline": "System Security Engineer",
+      "summary": "System Security Engineer at Samsung, focusing on vulnerability research and code auditing for drivers in embedded automotive systems. My work spans LLM-based vulnerability discovery, kernel driver fuzzing with knowledge graphs, and multi-agent systems for MCP security scanning and server lifecycle management.",
+      "focus": [
+        {
+          "title": "Embedded Automotive System Security",
+          "description": "Vulnerability research and source code auditing for drivers in embedded automotive systems."
+        },
+        {
+          "title": "LLM-Based Vulnerability Discovery",
+          "description": "Design and implementation of approaches that apply large language models to vulnerability discovery."
+        },
+        {
+          "title": "Kernel Driver Fuzzing",
+          "description": "Design and implementation of kernel driver fuzzing systems that combine large language models with knowledge graphs."
+        },
+        {
+          "title": "MCP Security & Automation",
+          "description": "Multi-agent systems for dynamic vulnerability scanning and automated deployment, startup, and lifecycle management of MCP servers."
+        }
+      ],
+      "experience": [
+        {
+          "title": "System Security Engineer",
+          "context": "Samsung",
+          "period": "Jul 2022 – Present",
+          "description": "",
+          "highlights": [
+            "Conduct vulnerability research and source code audits of drivers in embedded automotive systems.",
+            "Design and implement LLM-based approaches to vulnerability discovery.",
+            "Design and implement kernel driver fuzzing systems that combine large language models with knowledge graphs.",
+            "Implement a multi-agent system for dynamic vulnerability scanning of Model Context Protocol (MCP) servers.",
+            "Implement a multi-agent system to automate MCP server deployment, startup, and lifecycle management."
+          ]
+        }
+      ],
+      "education": [
+        {
+          "title": "Master’s Degree in Cyberspace Security",
+          "context": "Xidian University · Xi’an, China",
+          "period": "Sep 2019 – Jun 2022",
+          "description": "School of Cyber Engineering. Advisor: Prof. Yuqing Zhang."
+        },
+        {
+          "title": "Bachelor’s Degree in Information Countermeasure Technology",
+          "context": "Xidian University · Xi’an, China",
+          "period": "Sep 2015 – Jun 2019",
+          "description": "School of Electronic Engineering. GPA: 3.5 / 4.0."
+        }
+      ],
+      "work": [
+        {
+          "title": "DMA Emulation for IoT Firmware",
+          "context": "Research project lead",
+          "period": "Jul 2021 – Jun 2022",
+          "description": "Implemented DMA emulation for IoT firmware, extending the uEmu firmware execution framework. Monitored MMIO and memory accesses, extracted DMA configuration parameters, and built a DMA emulation model."
+        },
+        {
+          "title": "LibHawkeye: Android Third-Party Library Detection",
+          "context": "Research team member · Testing and evaluation",
+          "period": "Jun – Dec 2020",
+          "description": "Contributed testing and evaluation to a clustering-based system for detecting third-party libraries in Android applications. Tested 1,000 applications and conducted comparative evaluation on a dataset of 3,987,206 Google Play applications."
+        },
+        {
+          "title": "IoT Cloud Traffic Analysis",
+          "context": "Research team member",
+          "period": "Apr – May 2020",
+          "description": "Analyzed traffic and protocol interactions across IoT cloud platforms and developed traffic fingerprints. Tested seven devices and reported two medium-severity vulnerabilities: CNVD-2021-55225 and CNVD-2021-55226."
+        },
+        {
+          "title": "IoT Protocol Security Analysis",
+          "context": "Research reproduction · Project lead",
+          "description": "Reproduced published research on security risks in interactions among smart-home devices, mobile applications, and cloud services. Combined traffic analysis, Android application reverse engineering, and firmware debugging; produced a 50-page English technical report.",
+          "url": "https://github.com/Codefiring/IoT_Protocol_Security_Analysis",
+          "period": "Aug – Dec 2019"
+        },
+        {
+          "title": "Program Analysis for Vulnerable-Path Discovery",
+          "context": "Undergraduate thesis · Independent project",
+          "period": "Jan – May 2019",
+          "description": "Built a framework linking vulnerability reports to program analysis. Collected CVE records, extracted vulnerability-related functions, and used angr symbolic execution to identify vulnerable paths."
+        },
+        {
+          "title": "Driver State-Transition Graph Evaluation",
+          "context": "Research tooling",
+          "description": "Developed tooling to compare predicted ioctl state-transition graphs with reference models using sequence-level precision, recall, and F1. Supports individual and batch evaluation.",
+          "url": "https://github.com/Codefiring/graph_evaluation"
+        }
+      ],
+      "skills": [
+        {
+          "title": "Languages",
+          "description": "Python, C/C++; working knowledge of shell scripting"
+        },
+        {
+          "title": "Analysis",
+          "description": "Driver code auditing, ARM firmware reverse engineering, symbolic execution; S2E, angr, IDA Pro, GDB, WinDbg"
+        },
+        {
+          "title": "Testing",
+          "description": "Kernel driver fuzzing, DMA emulation, QEMU, uEmu, AFL"
+        },
+        {
+          "title": "Networks",
+          "description": "IoT protocol analysis, traffic capture and inspection; Wireshark, tcpdump"
+        },
+        {
+          "title": "AI & Tooling",
+          "description": "LLM-based vulnerability discovery, knowledge graphs, multi-agent systems; familiarity with scikit-learn and TensorFlow"
+        }
+      ],
+      "visiting": [
+        {
+          "title": "Artificial Intelligence in Electronic Information Systems",
+          "context": "University of Cambridge · Cambridge, UK",
+          "period": "Jul – Aug 2018",
+          "description": "Participated in a summer exchange program as a student and team leader."
+        }
+      ],
+      "awards": [
+        {
+          "title": "Honorable Mention",
+          "context": "Mathematical Contest in Modeling (MCM)",
+          "period": "Feb 2018"
+        },
+        {
+          "title": "Provincial First Prize",
+          "context": "China Undergraduate Mathematical Contest in Modeling",
+          "period": "Sep 2017"
+        },
+        {
+          "title": "University Scholarships",
+          "context": "Xidian University",
+          "period": "2016–2018, 2020–2021",
+          "description": "Second-class scholarships in 2017 and 2018; third-class scholarships in 2016, 2020, and 2021."
+        }
+      ],
+      "certifications": [
+        {
+          "title": "Offensive Security Certified Professional (OSCP)",
+          "context": "Offensive Security",
+          "period": "4 Sep 2023"
+        },
+        {
+          "title": "Software Security",
+          "context": "Coursera"
+        },
+        {
+          "title": "Cryptography I",
+          "context": "Coursera"
+        },
+        {
+          "title": "DeepLearning.AI TensorFlow Developer",
+          "context": "Coursera specialization"
+        }
+      ],
+      "email": "codefiring1024@163.com",
+      "languages": [
+        {
+          "title": "BEC Higher (Business English Certificate Higher)",
+          "context": "Score: 174",
+          "period": "18 May 2024"
+        }
+      ]
+    }
+  },
+  "projects": [
+    {
+      "name": "物联网协议安全分析",
+      "description": "围绕智能家居设备、移动应用与云端之间的交互，开展协议安全研究与论文复现，理解跨端通信中的信任边界。",
+      "tags": [
+        "IoT 安全",
+        "协议分析",
+        "研究复现"
+      ],
+      "url": "https://github.com/Codefiring/IoT_Protocol_Security_Analysis"
+    },
+    {
+      "name": "驱动状态图评估",
+      "description": "对比驱动 ioctl 状态转换图的预测结果与基准，计算序列级 Precision、Recall 与 F1，支持单文件和批量评估。",
+      "tags": [
+        "系统分析",
+        "评估工具",
+        "Python"
+      ],
+      "url": "https://github.com/Codefiring/graph_evaluation"
+    }
+  ],
+  "conversations": []
+}

@@ -1,0 +1,37 @@
+{
+  "name": "codefiring.github.io",
+  "version": "1.0.0",
+  "description": "焚书指南 · 个人主页、项目展示与 AI 对话档案",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "dev": "python3 -m http.server 4173 --bind 127.0.0.1",
+    "test": "node --test tests/content.test.js tests/publisher.test.js",
+    "test:browser": "playwright test",
+    "start:publisher": "node --env-file=server/.env server/index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Codefiring/codefiring.github.io.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Codefiring/codefiring.github.io/issues"
+  },
+  "homepage": "https://github.com/Codefiring/codefiring.github.io#readme",
+  "dependencies": {
+    "dompurify": "^3.5.2",
+    "jose": "^6.3.1",
+    "marked": "^18.4.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  },
+  "private": true
+}

@@ -100,20 +100,28 @@
           "description": "Python, C/C++; working knowledge of shell scripting"
         },
         {
-          "title": "Analysis",
-          "description": "Driver code auditing, ARM firmware reverse engineering, symbolic execution; S2E, angr, IDA Pro, GDB, WinDbg"
+          "title": "Vulnerability Research",
+          "description": "Embedded automotive driver auditing, vulnerability discovery, ARM firmware reverse engineering, symbolic execution; S2E, angr, IDA Pro, GDB, WinDbg"
         },
         {
-          "title": "Testing",
-          "description": "Kernel driver fuzzing, DMA emulation, QEMU, uEmu, AFL"
+          "title": "Fuzzing & Program Analysis",
+          "description": "Kernel driver fuzzing, DMA emulation, vulnerable-path analysis, QEMU, uEmu, AFL"
         },
         {
           "title": "Networks",
           "description": "IoT protocol analysis, traffic capture and inspection; Wireshark, tcpdump"
         },
         {
-          "title": "AI & Tooling",
-          "description": "LLM-based vulnerability discovery, knowledge graphs, multi-agent systems; familiarity with scikit-learn and TensorFlow"
+          "title": "AI-Assisted Coding",
+          "description": "LLM-assisted software development, code comprehension, refactoring, security analysis, and automated test generation"
+        },
+        {
+          "title": "Agent Engineering",
+          "description": "Multi-agent system design, agent orchestration, MCP server deployment and lifecycle management, knowledge-graph integration"
+        },
+        {
+          "title": "AI Security Tooling",
+          "description": "LLM-based vulnerability discovery, dynamic MCP vulnerability scanning, kernel driver fuzzing, and security workflow automation; familiarity with scikit-learn and TensorFlow"
         }
       ],
       "visiting": [

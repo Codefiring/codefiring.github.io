@@ -39,7 +39,7 @@ function home() {
     <article class="cv" lang="en" aria-label="Curriculum vitae">
       <header class="cv-header">
         <div><p class="cv-label">Curriculum Vitae</p><h1>${esc(cv.name || 'Codefiring')}</h1><p class="cv-headline">${esc(cv.headline || 'Security Research & Software Development')}</p></div>
-        <button class="cv-print" id="print-cv" type="button">Print / Save PDF</button>
+        <div class="cv-actions"><button class="cv-print" id="download-cv-doc" type="button">Download editable DOC</button><button class="cv-print" id="print-cv" type="button">Print / Save PDF</button></div>
       </header>
       ${cv.summary ? section('Profile', `<p class="cv-summary">${esc(cv.summary)}</p>`) : ''}
       ${cv.experience?.length ? section('Experience', entries(cv.experience)) : ''}
@@ -53,6 +53,14 @@ function home() {
       ${cv.email || url(data.profile.github) ? section('Contact', `${cv.email ? `<div class="cv-contact"><span>Email</span><a href="mailto:${esc(encodeURIComponent(cv.email))}">${esc(cv.email)}</a></div>` : ''}${url(data.profile.github) ? `<div class="cv-contact"><span>GitHub</span>${external(data.profile.github, new URL(data.profile.github).hostname + new URL(data.profile.github).pathname)}</div>` : ''}`) : ''}
     </article>`;
   $('#print-cv').onclick = () => window.print();
+  $('#download-cv-doc').onclick = () => downloadCVDoc(cv);
+}
+function downloadCVDoc(cv) {
+  const escDoc = value => esc(value).replace(/\n/g, '<br>');
+  const block = (title, items) => items?.length ? `<h2>${escDoc(title)}</h2>${items.map(item => `<div class="entry"><h3>${escDoc(item.title)}${item.period ? `<span>${escDoc(item.period)}</span>` : ''}</h3>${item.context ? `<i>${escDoc(item.context)}</i>` : ''}${item.description ? `<p>${escDoc(item.description)}</p>` : ''}${item.highlights?.length ? `<ul>${item.highlights.map(x => `<li>${escDoc(x)}</li>`).join('')}</ul>` : ''}${item.url ? `<p>${escDoc(item.url)}</p>` : ''}</div>`).join('')}` : '';
+  const skills = cv.skills?.length ? `<h2>Technical Skills</h2><ul>${cv.skills.map(x => `<li><b>${escDoc(x.title)}:</b> ${escDoc(x.description)}</li>`).join('')}</ul>` : '';
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;color:#17191e;max-width:760px;margin:42px auto;line-height:1.5}h1{font-size:30pt;margin:0 0 4px}h2{font-size:12pt;color:#002fa7;border-bottom:1px solid #ccd1dc;padding-bottom:5px;margin:24px 0 10px}h3{font-size:11pt;margin:0}h3 span{float:right;font-weight:normal;font-size:9pt;color:#6b707b}.subtitle{color:#596273;font-size:12pt;margin-bottom:24px}.summary{font-size:11pt}.entry{margin:0 0 16px}.entry i{font-size:9pt;color:#596273}.entry p{margin:5px 0;font-size:10pt}.entry ul{margin:6px 0;padding-left:22px;font-size:10pt}a{color:#002fa7}</style></head><body><h1>${escDoc(cv.name || 'Codefiring')}</h1><div class="subtitle">${escDoc(cv.headline || '')}</div><h2>Profile</h2><p class="summary">${escDoc(cv.summary || '')}</p>${block('Experience',cv.experience)}${block('Education',cv.education)}${block('Visiting Study',cv.visiting)}${block('Selected Research & Projects',cv.work)}${skills}${block('Selected Honors',cv.awards)}${block('Certifications',cv.certifications)}${block('Language Qualifications',cv.languages)}<h2>Contact</h2><p>Email: ${escDoc(cv.email || '')}<br>GitHub: ${escDoc(data.profile.github || '')}</p></body></html>`;
+  download(`${cv.name || 'Codefiring'}-CV.doc`, html, 'application/msword;charset=utf-8');
 }
 function setPageLanguage(isCV) {
   document.documentElement.lang = isCV ? 'en' : 'zh-CN';

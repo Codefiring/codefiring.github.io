@@ -75,6 +75,8 @@ npm run test:browser
 
 首页为独立英文 CV，不显示项目卡片、对话预览或宣传区块；项目和对话仍可通过顶部导航访问。
 
+CV 顶部提供 `Download editable DOC`，下载当前 CV 的可编辑 Word `.doc` 文件；`Print / Save PDF` 仍用于生成 PDF。DOC 文件由浏览器即时生成，每次修改 `data/content.json` 后下载都会带上最新内容。
+
 编辑 `data/content.json` 中的 `profile.cv`：
 
 - `name`、`headline`、`summary`：展示名、专业方向、个人概述。CV 暂时使用 Codefiring，不展示真实姓名。

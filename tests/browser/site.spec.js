@@ -28,6 +28,9 @@ test('English CV, separate projects, print layout and mobile navigation', async 
     if (width === 375) await page.screenshot({path:'/tmp/codefiring-cv-mobile.png',fullPage:true});
   }
   await page.screenshot({path:'/tmp/codefiring-cv.png',fullPage:true});
+  const docDownload = page.waitForEvent('download');
+  await page.getByRole('button', {name:'Download editable DOC'}).click();
+  expect((await docDownload).suggestedFilename()).toBe('Codefiring-CV.doc');
   await page.evaluate(() => {window.print = () => {window.printCalled = true;};});
   await page.getByRole('button', {name:'Print / Save PDF'}).click();
   expect(await page.evaluate(() => window.printCalled)).toBe(true);

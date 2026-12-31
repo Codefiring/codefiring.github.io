@@ -12,6 +12,7 @@
 .cv-label { color: var(--blue); font-size: 12px; margin-bottom: 18px; letter-spacing: .8px; }
 .cv h1 { font-size: clamp(40px, 5vw, 64px); font-weight: 500; letter-spacing: -2.5px; margin-bottom: 14px; line-height: 1.12; overflow-wrap: anywhere; }
 .cv-headline { font-size: 17px; color: var(--muted); margin: 0; line-height: 1.6; }
+.cv-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .cv-print { background: white; border: 1px solid var(--line); padding: 10px 14px; font-size: 12px; margin-top: 6px; color: var(--muted); white-space: nowrap; }
 .cv-print:hover { color: var(--blue); border-color: var(--blue); }
 .cv-section { display: grid; grid-template-columns: 190px minmax(0,1fr); gap: 44px; padding: 34px 0; border-bottom: 1px solid var(--line); }
@@ -45,6 +46,7 @@
   .cv-header { flex-direction: column; gap: 18px; padding-bottom: 28px; }
   .cv h1 { font-size: 44px; letter-spacing: -1.5px; }
   .cv-headline { font-size: 15px; }
+  .cv-actions { justify-content: flex-start; }
   .cv-print { margin-top: 0; }
   .cv-section { grid-template-columns: 1fr; gap: 16px; padding: 26px 0; }
   .cv-section h2 { font-size: 12px; }

@@ -105,7 +105,7 @@
         },
         {
           "title": "Fuzzing & Program Analysis",
-          "description": "Kernel driver fuzzing, DMA emulation, vulnerable-path analysis, QEMU, uEmu, AFL"
+          "description": "Kernel driver fuzzing, DMA emulation, vulnerable-path analysis, Clang/LLVM static analysis, indirect pointer analysis, QEMU, uEmu, AFL"
         },
         {
           "title": "Networks",

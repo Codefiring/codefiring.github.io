@@ -89,3 +89,10 @@
 .publish-result { padding:20px 24px; background:var(--soft); border-left:3px solid var(--blue); margin-bottom:24px; }
 .publish-result .actions { align-items:center; font-size:13px; color:var(--blue); }
 @media(max-width:600px) { .publisher-auth { align-items:flex-start; flex-direction:column; padding:18px; } }
+
+.login-form { display:flex; align-items:end; gap:12px; flex-wrap:wrap; }
+.login-form label { font-size:12px; color:var(--muted); }
+.login-form input { display:block; margin-top:6px; border:1px solid var(--line); padding:10px; max-width:190px; min-width:0; }
+.account-settings { padding:16px 24px; border:1px solid var(--line); }
+.account-settings form { max-width:420px; margin:20px 0; }
+@media(max-width:600px){ .login-form { width:100%; } .login-form label { width:100%; } .login-form input { width:100%; max-width:none; } }

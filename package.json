@@ -27,7 +27,6 @@
   "homepage": "https://github.com/Codefiring/codefiring.github.io#readme",
   "dependencies": {
     "dompurify": "^3.5.2",
-    "jose": "^6.3.1",
     "marked": "^18.4.5"
   },
   "devDependencies": {

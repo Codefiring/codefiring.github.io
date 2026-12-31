@@ -1,5 +1,5 @@
 [Unit]
-Description=GitHub conversation publisher
+Description=Conversation database service
 After=network-online.target
 Wants=network-online.target
 
@@ -16,6 +16,9 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
+StateDirectory=codefiring-publisher
+StateDirectoryMode=0700
+UMask=0077
 RestrictSUIDSGID=true
 
 [Install]

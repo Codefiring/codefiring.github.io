@@ -1,13 +1,13 @@
 import { PublisherClient } from './publisher-client.js';
 import { marked } from './assets/marked.js';
-import { validateContent, importChatGPT, mergeConversation } from './content.js';
+import { validateContent, importChatGPT } from './content.js';
 const $ = s => document.querySelector(s);
 const main = $('#main');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const url = s => { try { const u = new URL(s); return ['https:', 'http:'].includes(u.protocol) ? esc(u.href) : ''; } catch { return ''; } };
 const external = (href, label) => url(href) ? `<a href="${url(href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>` : '';
 const tags = list => `<div class="tags">${(list || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>`;
-let data, exportData, draft = null, activeTag = '全部', search = '', draftDirty = false;
+let data, draft = null, activeTag = '全部', search = '', draftDirty = false;
 let timer;
 let draftBase = null;
 const publisher = new PublisherClient();
@@ -94,54 +94,59 @@ function reader(id) {
  $('#copy-rich').onclick=()=>copyRich(c.title,c.markdown);$('#copy-md').onclick=()=>copyText(`# ${c.title}\n\n${c.markdown}`);$('#download-md').onclick=()=>download(`${c.title}.md`,`# ${c.title}\n\n${c.markdown}`);$('#select-body').onclick=()=>selectBody($('#article'));$('#copy-link').onclick=()=>copyText(location.href);addCodeCopy($('#article'));
 }
 function renderPublishControls() {
-  const controls = $('#publish-controls');
-  if (!controls) return;
-  const pending = publisher.pending;
-  controls.innerHTML = `<div class="publisher-auth"><div><strong>${publisher.authenticated ? `已登录 ${esc(publisher.loginName)}` : '登录后，一键发布对话'}</strong><p class="help">${publisher.configured ? '上传或粘贴 → 检查预览 → 发布。内容将自动提交到 GitHub。' : '自动发布服务尚未接通。你仍可以编辑、预览和下载内容。'}</p></div><button type="button" class="button secondary" id="publisher-login" ${!publisher.configured || publisher.busy ? 'disabled' : ''}>${publisher.busy ? '处理中…' : publisher.authenticated ? '退出登录' : '使用 GitHub 登录'}</button></div>${publisher.error ? `<p class="error" role="alert">${esc(publisher.error)}</p>` : ''}${pending ? `<div class="publish-result" role="status"><strong>${pending.live ? '网站已更新' : '已保存到 GitHub，等待网站更新'}</strong><p class="help">${pending.live ? '现在可以打开公开对话链接。' : '发布通常需要等待 GitHub Pages 部署。可以稍后检查上线状态。'}</p><div class="actions">${pending.commitUrl ? external(pending.commitUrl, '查看提交') : ''}${pending.live ? `<a href="#conversation/${encodeURIComponent(pending.conversation.id)}">打开对话</a>` : '<button type="button" class="button secondary" id="check-published">检查上线状态</button>'}</div></div>` : ''}`;
-  $('#publisher-login').onclick = async () => {
-    if (publisher.authenticated) publisher.logout();
-    else { await publisher.login(); if ($('#existing')) renderExistingConversations(); }
+  const controls = $('#publish-controls'); if (!controls) return;
+  controls.innerHTML = `<section class="publisher-auth"><div><strong>${publisher.authenticated ? `管理员：${esc(publisher.loginName)}` : '管理员登录'}</strong><p class="help">对话直接保存在服务器，保存后立即公开显示。</p></div>${publisher.authenticated ? `<button type="button" class="button secondary" id="logout" ${publisher.busy?'disabled':''}>退出登录</button>` : `<form id="login-form" class="login-form"><label>用户名<input id="admin-username" autocomplete="username" value="admin" required></label><label>密码<input id="admin-password" type="password" autocomplete="current-password" required maxlength="256"></label><button class="button" type="submit" ${publisher.busy?'disabled':''}>${publisher.busy?'处理中…':'登录'}</button></form>`}</section>${publisher.error ? `<p class="error" role="alert">${esc(publisher.error)}</p>` : ''}${publisher.saved ? `<div class="publish-result" role="status"><strong>已保存，公开页面已更新</strong><div class="actions"><a href="#conversation/${encodeURIComponent(publisher.saved.id)}">打开对话</a></div></div>` : ''}${publisher.authenticated ? `<details class="account-settings"><summary>账号与备份</summary><form id="password-form"><label class="field">当前密码<input id="current-password" type="password" autocomplete="current-password" required maxlength="256"></label><label class="field">新密码（至少 12 个字符）<input id="new-password" type="password" autocomplete="new-password" required minlength="12" maxlength="256"></label><button class="button secondary" type="submit" ${publisher.busy?'disabled':''}>修改密码</button></form><button id="export-conversations" class="button secondary" type="button">下载全部对话备份</button></details>` : ''}`;
+  if ($('#login-form')) $('#login-form').onsubmit = async e => {
+    e.preventDefault(); const username=$('#admin-username').value; const password=$('#admin-password').value;
+    try { await publisher.login(username,password); data.conversations=await publisher.list();renderExistingConversations();toast('已登录'); }
+    catch(error){toast(error.message);}
   };
-  const submit = $('#publish-submit');
-  if (submit) { submit.disabled = !publisher.authenticated || publisher.busy; submit.textContent = publisher.busy ? '正在处理…' : '发布到网站'; }
-  if ($('#check-published')) $('#check-published').onclick = async () => {
-    const button = $('#check-published'); button.disabled = true;
-    try { const latest = await publisher.checkPublished(); if (latest) { data = validateContent(latest); toast('网站已更新'); } else toast('提交已保存，网站仍在更新；请稍后再检查。'); }
-    catch (error) { toast(error.message); }
-    finally { if (button.isConnected) button.disabled = false; }
+  if ($('#logout')) $('#logout').onclick=async()=>{try{await publisher.logout();toast('已退出登录');}catch(error){toast(error.message);}};
+  if ($('#password-form')) $('#password-form').onsubmit=async e=>{
+    e.preventDefault();const current=$('#current-password').value,next=$('#new-password').value;
+    try{await publisher.changePassword(current,next);toast('密码已修改，请使用新密码登录');}catch(error){toast(error.message);}
   };
+  if ($('#export-conversations')) $('#export-conversations').onclick=async()=>{try{download('conversations-backup.json',JSON.stringify(await publisher.export(),null,2),'application/json');}catch(error){toast(error.message);}};
+  const submit=$('#publish-submit');if(submit){submit.disabled=!publisher.authenticated||publisher.busy;submit.textContent=publisher.busy?'正在保存…':'保存并公开';}
+  const remove=$('#delete-conversation');if(remove)remove.disabled=!publisher.authenticated||publisher.busy||!draftBase;
 }
 function renderExistingConversations() {
-  const source = publisher.content || data;
-  $('#existing').innerHTML = `<option value="">新建对话</option>${source.conversations.map(c => `<option value="${esc(c.id)}" ${c.id === draft?.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}`;
+  if(!$('#existing'))return;
+  $('#existing').innerHTML=`<option value="">新建对话</option>${data.conversations.map(c=>`<option value="${esc(c.id)}" ${c.id===draft?.id?'selected':''}>${esc(c.title)}</option>`).join('')}`;
 }
 function studio() {
  if(!draft) draft={id:crypto.randomUUID(),title:'',summary:'',date:new Date().toISOString().slice(0,10),tags:[],markdown:''};
- main.innerHTML=`${heading('把对话，整理成知识。','粘贴 Markdown、纯文本，或导入 ChatGPT 导出文件。编辑、预览，再选择你想分享的部分。','对话整理')}<div class="studio-note">导入后先在本地预览，点击“发布到网站”才上传。发布的对话可公开访问。未发布的草稿仅保留在当前标签页，刷新前请下载保存。</div><div id="publish-controls"></div><div class="studio-grid"><section class="panel"><h2>01 / 编辑对话</h2><label class="field">导入文件<input type="file" id="import" accept=".md,.markdown,.txt,.json"></label><p class="help">支持 .md / .txt 和 conversations.json（最大 50 MB）。JSON 导入当前分支的可见文本，不包含附件。</p><div id="import-choice"></div><p id="import-error" class="error" role="alert"></p><form id="editor"><label class="field">标题<input id="title" maxlength="160" required value="${esc(draft.title)}" placeholder="为这次对话起一个名字"></label><label class="field">一句话摘要<input id="summary" maxlength="300" value="${esc(draft.summary)}" placeholder="这次对话解决了什么问题？"></label><label class="field">日期<input id="date" type="date" required value="${esc(draft.date)}"></label><label class="field">标签<input id="tags" value="${esc(draft.tags.join(', '))}" placeholder="安全研究, 开发实践"></label><label class="field">正文 · Markdown<textarea id="markdown" required placeholder="在这里粘贴对话内容…">${esc(draft.markdown)}</textarea></label><div class="actions"><button class="button" type="submit" id="publish-submit">发布到网站</button><button class="button secondary" type="button" id="save-draft">下载 Markdown</button></div></form><div class="studio-bottom"><details><summary>备用：手动发布与备份</summary><p class="help">服务尚未接通或暂时不可用时，可以下载完整内容文件，上传到 GitHub 仓库的 data 目录。</p><button class="button secondary" type="button" id="export-content">下载内容文件</button><p class="help">自动发布时不需要此步骤。</p><a class="text-link" href="https://github.com/Codefiring/codefiring.github.io/upload/master/data" target="_blank" rel="noopener noreferrer">打开 GitHub 上传页面 ↗</a></details><label class="field">继续编辑已有对话<select id="existing"><option value="">新建对话</option>${data.conversations.map(c=>`<option value="${esc(c.id)}" ${c.id===draft.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label><button class="button secondary" id="new-draft">新建空白对话</button></div></section><section class="panel"><div class="section-heading"><h2>02 / 阅读预览</h2><span class="count">实时更新</span></div><div class="actions"><button class="button secondary" id="preview-copy">复制到 Confluence</button><button class="button secondary" id="preview-select">选择正文</button></div><p class="help">也可以直接从这里复制，无需先公开发布。</p><article class="prose preview" id="preview"></article></section></div>`;
+ main.innerHTML=`${heading('把对话，整理成知识。','粘贴 Markdown、纯文本，或导入 ChatGPT 导出文件。编辑、预览，再选择你想分享的部分。','对话整理')}<div class="studio-note">导入后先在本地预览，点击“保存并公开”才上传。发布的对话可公开访问。未发布的草稿仅保留在当前标签页，刷新前请下载保存。</div><div id="publish-controls"></div><div class="studio-grid"><section class="panel"><h2>01 / 编辑对话</h2><label class="field">导入文件<input type="file" id="import" accept=".md,.markdown,.txt,.json"></label><p class="help">支持 .md / .txt 和 conversations.json（最大 50 MB）。JSON 导入当前分支的可见文本，不包含附件。</p><div id="import-choice"></div><p id="import-error" class="error" role="alert"></p><form id="editor"><label class="field">标题<input id="title" maxlength="160" required value="${esc(draft.title)}" placeholder="为这次对话起一个名字"></label><label class="field">一句话摘要<input id="summary" maxlength="300" value="${esc(draft.summary)}" placeholder="这次对话解决了什么问题？"></label><label class="field">日期<input id="date" type="date" required value="${esc(draft.date)}"></label><label class="field">标签<input id="tags" value="${esc(draft.tags.join(', '))}" placeholder="安全研究, 开发实践"></label><label class="field">正文 · Markdown<textarea id="markdown" required placeholder="在这里粘贴对话内容…">${esc(draft.markdown)}</textarea></label><div class="actions"><button class="button" type="submit" id="publish-submit">保存并公开</button><button class="button secondary" type="button" id="save-draft">下载 Markdown</button></div></form><div class="studio-bottom"><label class="field">继续编辑已有对话<select id="existing"><option value="">新建对话</option>${data.conversations.map(c=>`<option value="${esc(c.id)}" ${c.id===draft.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label><div class="actions"><button class="button secondary" id="new-draft">新建空白对话</button><button class="button secondary" id="delete-conversation" type="button">删除此对话</button></div><div id="delete-confirmation"></div></div></section><section class="panel"><div class="section-heading"><h2>02 / 阅读预览</h2><span class="count">实时更新</span></div><div class="actions"><button class="button secondary" id="preview-copy">复制到 Confluence</button><button class="button secondary" id="preview-select">选择正文</button></div><p class="help">也可以直接从这里复制，无需先公开发布。</p><article class="prose preview" id="preview"></article></section></div>`;
  function sync() {draft={...draft,title:$('#title').value,summary:$('#summary').value,date:$('#date').value,tags:$('#tags').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean),markdown:$('#markdown').value};draftDirty=true;preview();}
  function preview() {$('#preview').innerHTML=draft.title||draft.markdown?`<h1>${esc(draft.title)}</h1>${renderMarkdown(draft.markdown)}`:'';}
  $('#editor').addEventListener('input',sync);preview();
  $('#preview-copy').onclick=()=>draft.markdown?copyRich(draft.title,draft.markdown):toast('请先输入正文');$('#preview-select').onclick=()=>selectBody($('#preview'));
  $('#save-draft').onclick=()=>{if(!draft.markdown.trim())return toast('请先输入正文');download(`${draft.title||'对话'}.md`,`# ${draft.title}\n\n${draft.markdown}`);draftDirty=false;};
- $('#export-content').onclick = () => {
-   sync(); if (!draft.title.trim() || !draft.markdown.trim()) return toast('请填写标题和正文');
-   try { const next = mergeConversation(exportData || publisher.content || data, {...draft, title:draft.title.trim()}); download('content.json', JSON.stringify(next,null,2)+'\n', 'application/json'); exportData = next; draftDirty = false; toast('内容文件已下载'); }
-   catch(error) { toast(error.message); }
- };
  $('#editor').onsubmit = async e => {
    e.preventDefault(); sync(); if (!draft.title.trim() || !draft.markdown.trim()) return toast('请填写标题和正文');
    const submitted = structuredClone({...draft, title:draft.title.trim()});
    try {
      const result = await publisher.publish(submitted, draftBase);
      if (draft?.id === submitted.id) { draftBase = structuredClone(result.conversation); if (JSON.stringify({...draft,title:draft.title.trim()}) === JSON.stringify(submitted)) draftDirty = false; }
-     toast('已保存到 GitHub，等待网站更新');
+     data.conversations=[result.conversation,...data.conversations.filter(c=>c.id!==result.conversation.id)];
+     toast('已保存，公开页面已更新');
      if ($('#existing')) renderExistingConversations();
    } catch(error) { toast(error.message); }
  };
+ $('#delete-conversation').onclick=()=>{
+   if(!draftBase)return;
+   $('#delete-confirmation').innerHTML='<p class="error">确认删除这篇公开对话？当前未保存的修改也将丢弃。</p><div class="actions"><button id="confirm-delete" class="button" type="button">确认删除</button><button id="cancel-delete" class="button secondary" type="button">取消</button></div>';
+   $('#cancel-delete').onclick=()=>$('#delete-confirmation').replaceChildren();
+   $('#confirm-delete').onclick=async()=>{
+     const target=structuredClone(draftBase);$('#confirm-delete').disabled=true;
+     try{await publisher.remove(target);data.conversations=data.conversations.filter(c=>c.id!==target.id);if(draft?.id===target.id){draft=null;draftBase=null;draftDirty=false;publisher.saved=null;studio();}else{renderExistingConversations();renderPublishControls();}toast('已删除对话');}
+     catch(error){toast(error.message);if($('#confirm-delete'))$('#confirm-delete').disabled=false;}
+   };
+ };
  renderExistingConversations(); renderPublishControls();
  const canReplace=()=>!draftDirty||window.confirm('替换当前草稿？未下载的修改将丢失。');
- $('#new-draft').onclick=()=>{if(canReplace()){draft=null;draftBase=null;draftDirty=false;studio();}};
- $('#existing').onchange=e=>{if(!canReplace()) {e.target.value=(publisher.content || data).conversations.some(c=>c.id===draft.id)?draft.id:'';return;}const c=(publisher.content || data).conversations.find(c=>c.id===e.target.value);draft=c?structuredClone(c):null;draftBase=c?structuredClone(c):null;draftDirty=false;studio();};
+ $('#new-draft').onclick=()=>{if(canReplace()){draft=null;draftBase=null;draftDirty=false;publisher.saved=null;studio();}};
+ $('#existing').onchange=e=>{if(!canReplace()) {e.target.value=data.conversations.some(c=>c.id===draft.id)?draft.id:'';return;}const c=data.conversations.find(c=>c.id===e.target.value);draft=c?structuredClone(c):null;draftBase=c?structuredClone(c):null;draftDirty=false;publisher.saved=null;studio();};
  $('#import').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;if(!canReplace()){e.target.value='';return;}$('#import-error').textContent='';$('#import-choice').innerHTML='';
  try {if(file.size>50*1024*1024)throw new Error('文件超过 50 MB，请先拆分文件。');const text=await file.text();if(file.name.toLowerCase().endsWith('.json')) {
@@ -151,10 +156,22 @@ function studio() {
  }catch(error){$('#import-error').textContent=error instanceof SyntaxError?'JSON 格式有误，请重新选择 ChatGPT 导出文件。':error.message;}finally{const input=$('#import');if(input)input.value='';}
  };
 }
-function route() {
+let routeSequence=0;
+async function route() {
  const hash=location.hash.slice(1)||'home';const [page,...rest]=hash.split('/');
  setPageLanguage(page === 'home');
  document.title=`${data.profile.name} — 安全研究与开发实践`;
+ const sequence=++routeSequence;
+ if (['conversations','conversation','studio'].includes(page)) {
+   main.innerHTML='<p class="loading">正在读取对话…</p>';
+   try { const conversations=await publisher.list();if(sequence!==routeSequence)return;data.conversations=conversations; }
+   catch(error){
+     if(sequence!==routeSequence)return;
+     if(page==='studio'){data.conversations=[];publisher.error=error.message;}
+     else{main.innerHTML=heading('暂时无法读取对话',error.message)+'<button class="button" id="retry-conversations">重试</button>';$('#retry-conversations').onclick=route;return;}
+   }
+ }
+
  document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===(page==='conversation'?'conversations':page);a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
  if(page==='home')home();else if(page==='projects'){main.innerHTML=heading('项目与实践','从问题出发，用代码验证想法。这里展示我的安全相关研究与开发项目。','项目目录')+(data.projects.length?projectCards(data.projects):empty('项目正在整理中','稍后回来看看。','#about','了解我 ↗'));}
  else if(page==='conversations')conversations();else if(page==='conversation'){try{reader(decodeURIComponent(rest.join('/')));}catch{main.innerHTML=heading('链接格式有误','请返回对话列表重新打开。');}}

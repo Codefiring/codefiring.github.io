@@ -1,3 +1,2 @@
-// Public service URL only. Keep every credential on the server.
-// Set this after deploying the publisher, e.g. https://publish.example.com
+// Public HTTPS data service only. No credentials belong in this file.
 export const publisherConfig = Object.freeze({ apiBase: 'https://www.cyberic.top/publisher' });

@@ -1,0 +1,6 @@
+[Unit]
+Description=Backup conversation SQLite database
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /opt/codefiring-publisher/server/backup.js
+UMask=0077

@@ -7,7 +7,7 @@
     "cv": {
       "name": "Codefiring",
       "headline": "System Security Engineer",
-      "summary": "System Security Engineer at Samsung, focusing on vulnerability research and code auditing for drivers in embedded automotive systems. My work spans LLM-based vulnerability discovery, kernel driver fuzzing with knowledge graphs, and multi-agent systems for MCP security scanning and server lifecycle management.",
+      "summary": "System Security Engineer at Samsung (China) Semiconductor Co., Ltd., focusing on vulnerability research and code auditing for drivers in embedded automotive systems. My work spans LLM-based vulnerability discovery, kernel driver fuzzing with knowledge graphs, and multi-agent systems for MCP security scanning and server lifecycle management.",
       "focus": [
         {
           "title": "Embedded Automotive System Security",
@@ -29,7 +29,7 @@
       "experience": [
         {
           "title": "System Security Engineer",
-          "context": "Samsung",
+          "context": "Samsung (China) Semiconductor Co., Ltd.",
           "period": "Jul 2022 – Present",
           "description": "",
           "highlights": [
